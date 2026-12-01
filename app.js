@@ -5,17 +5,19 @@ const whatsapp = 'https://wa.me/593' + businessPhone.slice(1);
 const pageSize = 12;
 const seriesByFilter = { camisetas: 'C', tazas: 'T', jarros: 'T' };
 const products = [
-  { id: 'camiseta', name: 'Camiseta con DTF', group: 'camisetas', price: 10 },
-  { id: 'taza-blanca', name: 'Taza blanca de 11 oz', group: 'tazas', price: 1.25 },
-  { id: 'taza-magica', name: 'Taza mágica', group: 'tazas', price: 2.5 },
-  { id: 'taza-infantil', name: 'Taza infantil para pintar', group: 'tazas', price: 4 },
-  { id: 'jarro', name: 'Jarro cervecero', group: 'jarros', price: 5 }
+  { id: 'camiseta-ninos', name: 'Camiseta para niños con DTF', group: 'camisetas', price: 8, startingAt: true },
+  { id: 'camiseta-adultos', name: 'Camiseta para adultos con DTF', group: 'camisetas', price: 10, startingAt: true },
+  { id: 'taza-blanca', name: 'Taza blanca de 11 oz', group: 'tazas', price: 8 },
+  { id: 'taza-magica', name: 'Taza mágica', group: 'tazas', price: 12 },
+  { id: 'taza-infantil', name: 'Taza infantil para pintar', group: 'tazas', price: 8 },
+  { id: 'jarro', name: 'Jarro cervecero', group: 'jarros', price: 10 }
 ];
 
 const featured = ['C05', 'T01', 'C13', 'T03', 'C10', 'T20', 'C01', 'T07', 'C11', 'T33', 'C48', 'T28'];
 const catalogById = new Map(window.catalogo.map(item => [item.id, item]));
 const catalog = [...featured.map(id => catalogById.get(id)), ...window.catalogo.filter(item => !featured.includes(item.id))];
 const dollar = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
+const formatPrice = (product, amount = 1) => (product.startingAt ? 'Desde ' : '') + dollar.format(product.price * amount);
 const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 const find = selector => document.querySelector(selector);
 const grid = find('#designs');
@@ -35,6 +37,169 @@ let viewedItem = null;
 let orderedItem = null;
 let designTrigger = null;
 let orderTrigger = null;
+
+const previewProducts = [
+  { id: 'camiseta', label: 'Camiseta blanca', series: 'C', example: 'C05', position: [.43, .12] },
+  { id: 'taza-blanca', label: 'Taza blanca', series: 'T', example: 'T01', position: [.49, .17] },
+  { id: 'jarro', label: 'Jarro cervecero', series: 'T', example: 'T03', position: [.32, .16] },
+  { id: 'taza-magica', label: 'Taza mágica', series: 'T', example: 'T20', position: [.17, .18] }
+];
+const sheetView = find('.design-zoom');
+const mockupPanel = find('#mockup-panel');
+const previewProduct = find('#preview-product');
+const previewStage = find('#preview-stage');
+const previewPhoto = find('#preview-photo');
+const previewCanvas = find('#preview-art');
+const previewTemperature = find('#preview-temperature');
+const coldMode = find('[name="temperatura"][value="cold"]');
+const hotMode = find('[name="temperatura"][value="hot"]');
+const picker = find('#preview-picker');
+const previewSheet = find('#preview-sheet');
+const cropOutline = find('#preview-crop');
+const cropSize = find('#preview-size');
+const previewStatus = find('#preview-status');
+const pickerScroll = find('.picker-scroll');
+let selectedCrop = null;
+let orderedCrop = null;
+let cropCustomized = false;
+
+const previewAsset = id => `assets/mockups/arte/${id}.webp`;
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+function cropFor(image, series, center, scale = 1) {
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
+  const size = Math.round(Math.min(width, height) * (series === 'C' ? .86 : .33) * scale);
+  const side = Math.max(1, Math.min(size, width, height));
+  return {
+    x: clamp(center[0] * width - side / 2, 0, width - side),
+    y: clamp(center[1] * height - side / 2, 0, height - side),
+    side
+  };
+}
+
+function paintCrop(canvas, picture, crop) {
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  if (crop) context.drawImage(picture, crop.x, crop.y, crop.side, crop.side, 0, 0, canvas.width, canvas.height);
+}
+
+function updateCrop(keepVisible = false) {
+  if (picker.disabled || !previewSheet.naturalWidth) return;
+  const width = previewSheet.naturalWidth;
+  const height = previewSheet.naturalHeight;
+  const crop = cropFor(previewSheet, viewedItem.series, selectedCrop, Number(cropSize.value) / 100);
+  cropOutline.style.left = `${crop.x / width * 100}%`;
+  cropOutline.style.top = `${crop.y / height * 100}%`;
+  cropOutline.style.width = `${crop.side / width * 100}%`;
+  cropOutline.style.height = `${crop.side / height * 100}%`;
+  paintCrop(previewCanvas, previewSheet, crop);
+  if (keepVisible && !mockupPanel.hidden) {
+    const middle = (crop.y + crop.side / 2) / height * picker.offsetHeight;
+    const top = pickerScroll.scrollTop;
+    const bottom = top + pickerScroll.clientHeight;
+    if (middle < top || middle > bottom) pickerScroll.scrollTop = middle - pickerScroll.clientHeight / 2;
+  }
+}
+
+function updatePreviewProduct() {
+  const product = previewProducts.find(option => option.id === previewProduct.value);
+  const magic = product.id === 'taza-magica';
+  const cold = magic && coldMode.checked;
+  previewTemperature.hidden = !magic;
+  const surface = magic && !cold ? 'taza-blanca' : product.id;
+  previewStage.dataset.surface = surface;
+  previewPhoto.src = `assets/mockups/${surface}.webp`;
+  previewPhoto.alt = `${product.label} · ${cold ? 'vista en frío' : 'vista del estampado'}`;
+  previewCanvas.hidden = cold;
+}
+
+function setView(mode) {
+  mockupPanel.hidden = mode !== 'mockup';
+  sheetView.hidden = mode !== 'sheet';
+  for (const button of details.querySelectorAll('[data-design-mode]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.designMode === mode));
+  }
+  if (!mockupPanel.hidden) updateCrop(true);
+}
+
+function openDesign(item, trigger, example = null) {
+  designTrigger = trigger;
+  viewedItem = item;
+  find('#design-code').textContent = item.id + (item.series === 'C' ? ' · CAMISETAS' : ' · TAZAS Y JARROS');
+  find('#design-name').textContent = item.name;
+  const picture = find('#design-art');
+  picture.src = asset(item);
+  picture.alt = `Lámina completa de la colección ${item.name}, código ${item.id}`;
+
+  const compatible = previewProducts.filter(product => product.series === item.series);
+  const preferred = example || (filter === 'jarros' ? 'jarro' : compatible[0].id);
+  previewProduct.replaceChildren(...compatible.map(product => new Option(product.label, product.id)));
+  if (compatible.some(product => product.id === preferred)) previewProduct.value = preferred;
+  hotMode.checked = true;
+  updatePreviewProduct();
+  selectedCrop = example
+    ? previewProducts.find(product => product.id === example).position.slice()
+    : item.series === 'C' ? [.45, .12] : [.16, .17];
+  cropCustomized = false;
+  cropSize.value = '100';
+  pickerScroll.scrollTop = 0;
+  cropOutline.hidden = true;
+  picker.disabled = true;
+  paintCrop(previewCanvas, previewSheet, null);
+  previewStatus.textContent = '';
+  previewSheet.onload = () => {
+    cropOutline.hidden = false;
+    picker.disabled = false;
+    updateCrop(true);
+  };
+  previewSheet.onerror = () => {
+    previewStatus.textContent = 'La vista previa no cargó. Puedes consultar la lámina completa.';
+  };
+  previewSheet.src = previewAsset(item.id);
+  setView(example ? 'mockup' : 'sheet');
+  details.showModal();
+  sheetView.scrollTop = 0;
+  if (previewSheet.complete && previewSheet.naturalWidth) previewSheet.onload();
+}
+
+for (const button of details.querySelectorAll('[data-design-mode]')) {
+  button.addEventListener('click', () => setView(button.dataset.designMode));
+}
+previewProduct.addEventListener('change', updatePreviewProduct);
+previewTemperature.addEventListener('change', updatePreviewProduct);
+
+picker.addEventListener('click', event => {
+  if (!event.detail) return;
+  const box = previewSheet.getBoundingClientRect();
+  selectedCrop = [clamp((event.clientX - box.left) / box.width, 0, 1), clamp((event.clientY - box.top) / box.height, 0, 1)];
+  cropCustomized = true;
+  updateCrop();
+});
+
+picker.addEventListener('keydown', event => {
+  const movement = { ArrowLeft: [-.035, 0], ArrowRight: [.035, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02] }[event.key];
+  if (!movement) return;
+  event.preventDefault();
+  selectedCrop = selectedCrop.map((value, index) => clamp(value + movement[index], 0, 1));
+  cropCustomized = true;
+  updateCrop(true);
+});
+
+cropSize.addEventListener('input', () => {
+  cropCustomized = true;
+  updateCrop();
+});
+
+for (const button of document.querySelectorAll('[data-example]')) {
+  const product = previewProducts.find(option => option.id === button.dataset.example);
+  button.addEventListener('click', () => openDesign(catalogById.get(product.example), button, product.id));
+  const canvas = button.querySelector('[data-sample-art]');
+  if (!canvas) continue;
+  const art = new Image();
+  art.onload = () => paintCrop(canvas, art, cropFor(art, product.series, product.position));
+  art.src = previewAsset(product.example);
+}
 
 function card(item) {
   const button = document.createElement('button');
@@ -93,20 +258,21 @@ function updateEstimate() {
   const product = products.find(item => item.id === select.value);
   const amount = quantity.valueAsNumber;
   find('#estimate').textContent = product && Number.isInteger(amount) && quantity.validity.valid
-    ? dollar.format(product.price * amount)
+    ? formatPrice(product, amount)
     : '…';
   sendLink.hidden = true;
 }
 
-function showOrder(item, trigger) {
+function showOrder(item, trigger, preferredId = null, crop = null) {
   orderedItem = item;
+  orderedCrop = crop;
   orderTrigger = trigger;
   const options = products.filter(product => !item || seriesByFilter[product.group] === item.series);
   const previous = select.value;
   select.replaceChildren(...options.map(product =>
-    new Option(`${product.name} · ${dollar.format(product.price)}`, product.id)
+    new Option(`${product.name} · ${formatPrice(product)}`, product.id)
   ));
-  const preferred = options.find(product => product.group === filter) || options.find(product => product.id === previous);
+  const preferred = options.find(product => product.id === preferredId) || options.find(product => product.group === filter) || options.find(product => product.id === previous);
   if (preferred) select.value = preferred.id;
   find('#selected-design').textContent = item ? `${item.name} · ${item.id}` : 'Diseño por elegir';
   updateEstimate();
@@ -137,15 +303,7 @@ more.addEventListener('click', () => {
 grid.addEventListener('click', event => {
   const trigger = event.target.closest('[data-design]');
   if (!trigger) return;
-  designTrigger = trigger;
-  viewedItem = catalogById.get(trigger.dataset.design);
-  find('#design-code').textContent = viewedItem.id + (viewedItem.series === 'C' ? ' · CAMISETAS' : ' · TAZAS Y JARROS');
-  find('#design-name').textContent = viewedItem.name;
-  const picture = find('#design-art');
-  picture.src = asset(viewedItem);
-  picture.alt = `Lámina completa de la colección ${viewedItem.name}, código ${viewedItem.id}`;
-  details.showModal();
-  find('.design-zoom').scrollTop = 0;
+  openDesign(catalogById.get(trigger.dataset.design), trigger);
 });
 
 details.addEventListener('close', () => {
@@ -153,8 +311,10 @@ details.addEventListener('close', () => {
 });
 
 find('#choose-design').addEventListener('click', () => {
+  const pickedProduct = mockupPanel.hidden ? null : previewProduct.value;
+  const crop = !mockupPanel.hidden && cropCustomized ? { position: selectedCrop.slice(), size: cropSize.value } : null;
   details.close();
-  showOrder(viewedItem, designTrigger);
+  showOrder(viewedItem, designTrigger, pickedProduct, crop);
 });
 
 for (const button of document.querySelectorAll('[data-order]')) {
@@ -177,6 +337,10 @@ form.addEventListener('submit', event => {
     `Diseño: ${design}`,
     `Cantidad: ${quantity.valueAsNumber}`
   ];
+  if (orderedCrop) {
+    const [x, y] = orderedCrop.position.map(value => Math.round(value * 100));
+    lines.push(`Detalle de la vista previa: ${x}% desde la izquierda, ${y}% desde arriba, recorte ${orderedCrop.size}%.`);
+  }
   if (notes) lines.push(`Detalles: ${notes}`);
   sendLink.href = `${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
   sendLink.hidden = false;
