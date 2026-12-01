@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12382f">
+  <meta name="description" content="Encuentra diseños navideños para camisetas, tazas y jarros personalizados. Elige tu favorito y cotiza por WhatsApp con JataxLab.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Navidad JataxLab | Catálogo de diseños">
+  <meta property="og:description" content="Camisetas, tazas y jarros personalizados con diseños navideños.">
+  <title>Navidad JataxLab | Catálogo de diseños</title>
+  <link rel="icon" href="assets/jataxlab.png" type="image/png">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="catalogo.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#catalogo">Saltar al catálogo</a>
+  <header class="header">
+    <div class="shell masthead">
+      <a class="brand" href="#" aria-label="JataxLab, inicio"><img src="assets/jataxlab.png" width="554" height="291" alt="JataxLab"></a>
+      <nav aria-label="Navegación principal"><a href="#productos">Productos</a><a href="#catalogo">Diseños</a></nav>
+      <button class="button button-dark header-cta" type="button" data-order>Armar pedido</button>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="shell hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span aria-hidden="true">✦</span> COLECCIÓN NAVIDEÑA</p>
+          <h1 id="hero-title">Regalos con<br><em>tu toque.</em></h1>
+          <p class="hero-lede">Personaliza camisetas, tazas y jarros con el diseño navideño que más te guste.</p>
+          <a class="button button-cream" href="#catalogo">Explorar diseños</a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="spark spark-a">✦</span><span class="spark spark-b">✧</span><span class="spark spark-c">✦</span><span class="spark spark-d">✧</span>
+          <figure class="print print-left"><img src="assets/disenos/C05-mini.webp" alt="" width="510" height="398"></figure>
+          <figure class="print print-right"><img src="assets/disenos/T01-mini.webp" alt="" width="510" height="398"></figure>
+          <figure class="print print-front"><img src="assets/disenos/C13-mini.webp" alt="" width="510" height="398"><figcaption>Feliz Navidad</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="shell product-section" id="productos" aria-labelledby="product-title">
+      <div class="section-line"><h2 id="product-title">Elige qué personalizar</h2></div>
+      <div class="product-grid">
+        <a class="product" href="#catalogo" data-filter="camisetas"><span class="product-icon" aria-hidden="true">✷</span><span><strong>Camisetas</strong><small>Desde $10,00</small></span><span class="chevron" aria-hidden="true">›</span></a>
+        <a class="product" href="#catalogo" data-filter="tazas"><span class="product-icon" aria-hidden="true">❋</span><span><strong>Tazas</strong><small>Desde $1,25</small></span><span class="chevron" aria-hidden="true">›</span></a>
+        <a class="product" href="#catalogo" data-filter="jarros"><span class="product-icon" aria-hidden="true">✦</span><span><strong>Jarros</strong><small>Desde $5,00</small></span><span class="chevron" aria-hidden="true">›</span></a>
+      </div>
+    </section>
+    <section class="shell collection" id="catalogo" aria-labelledby="catalog-title">
+      <div class="collection-heading">
+        <div><p class="eyebrow"><span aria-hidden="true">✦</span> GALERÍA</p><h2 id="catalog-title">Diseños para Navidad</h2></div>
+        <label class="search"><span class="search-icon" aria-hidden="true"></span><span class="sr-only">Buscar por nombre o código</span><input id="search" type="search" placeholder="Buscar por nombre o código"></label>
+      </div>
+      <div class="tabs" role="group" aria-label="Filtrar por producto">
+        <button type="button" data-filter="todos" aria-pressed="true">Todos</button>
+        <button type="button" data-filter="camisetas" aria-pressed="false">Camisetas</button>
+        <button type="button" data-filter="tazas" aria-pressed="false">Tazas</button>
+        <button type="button" data-filter="jarros" aria-pressed="false">Jarros</button>
+      </div>
+      <p class="count" id="count" role="status"></p>
+      <div class="design-grid" id="designs"></div>
+      <p class="empty" id="empty" hidden>No encontramos diseños con esa búsqueda. Prueba con «reno», «Navidad» o el código de una colección.</p>
+      <div class="more"><button class="button button-outline" type="button" id="more" hidden>Ver más diseños</button></div>
+      <noscript><p>Activa JavaScript para explorar los diseños y preparar tu pedido.</p></noscript>
+    </section>
+    <section class="shell order-banner" aria-labelledby="order-banner-title">
+      <div><h2 id="order-banner-title">¿Ya tienes un favorito?</h2><p>Cuéntanos qué diseño, producto y cantidad te interesan.</p></div>
+      <button class="button button-cream" type="button" data-order>Armar mi pedido</button>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <a class="brand" href="#" aria-label="JataxLab, inicio"><img src="assets/jataxlab.png" width="554" height="291" alt="JataxLab"></a>
+      <p>Personalización de camisetas, tazas y jarros.</p>
+      <a id="footer-whatsapp" href="https://wa.me/593958700543" target="_blank" rel="noopener">WhatsApp · 095 870 0543</a>
+    </div>
+    <p class="shell credit">Imágenes de referencia con las marcas del catálogo Print Life EC.</p>
+  </footer>
+  <dialog id="design-dialog" aria-labelledby="design-name">
+    <div class="dialog-bar"><div><p class="eyebrow" id="design-code"></p><h2 id="design-name"></h2></div><button class="close" type="button" data-close aria-label="Cerrar diseño">×</button></div>
+    <div class="design-zoom"><img id="design-art" alt=""></div>
+    <div class="dialog-actions"><p>Si te gusta una ilustración de la lámina, puedes describirla en tu pedido.</p><button type="button" class="button button-dark" id="choose-design">Elegir este diseño</button></div>
+  </dialog>
+  <dialog id="order-dialog" aria-labelledby="order-title">
+    <div class="dialog-bar"><h2 id="order-title">Tu pedido navideño</h2><button class="close" type="button" data-close aria-label="Cerrar pedido">×</button></div>
+    <form id="order-form">
+      <p class="selected" id="selected-design">Diseño por elegir</p>
+      <label for="product">Producto</label>
+      <select id="product" required></select>
+      <label for="quantity">Cantidad</label>
+      <input id="quantity" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" required>
+      <label for="notes">Detalles <span>(opcional)</span></label>
+      <textarea id="notes" rows="3" maxlength="500" placeholder="Por ejemplo, el Papá Noel del centro o la talla de la camiseta"></textarea>
+      <p class="estimate">Subtotal referencial <strong id="estimate"></strong></p>
+      <p class="form-note">JataxLab te confirma los detalles, la disponibilidad y el precio final por WhatsApp.</p>
+      <button class="button button-dark submit" type="submit">Consultar por WhatsApp</button>
+      <a id="whatsapp-link" hidden target="_blank" rel="noopener">Abrir WhatsApp</a>
+    </form>
+  </dialog>
+</body>
+</html>
