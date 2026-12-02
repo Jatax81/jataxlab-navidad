@@ -197,3 +197,31 @@ body:has(dialog[open]) { overflow: hidden; }
   .mockup-panel { grid-template-columns: 1fr; gap: 11px; }
   .preview-stage { max-width: 280px; justify-self: center; }
 }
+
+#order-dialog { width: min(750px, 100% - 26px); }
+.order-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; overflow: auto; }
+.order-body h3 { font-size: 1.3rem; margin-bottom: 11px; }
+#order-form { min-width: 0; overflow: visible; }
+.order-design { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 3px 9px; }
+.order-design a { padding-block: 7px; color: var(--green); font-size: .9rem; text-decoration: underline; }
+.order-summary { min-width: 0; padding: 17px 18px 20px; border-left: 1px solid var(--line); background: #f5efe3; }
+.order-empty { color: var(--muted); }
+.order-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.order-row { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--cream); }
+.order-row-info { overflow-wrap: anywhere; }
+.order-row-info p { color: var(--muted); font-size: .875rem; }
+.order-line-price { max-width: 7rem; text-align: right; }
+.order-row-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; }
+.order-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.order-stepper button, .order-remove { min-width: 40px; min-height: 40px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--green); font-weight: 750; }
+.order-stepper button:disabled { opacity: .45; cursor: default; }
+.order-remove { color: var(--wine); font-size: .875rem; }
+.order-footer { padding: 9px 18px 15px; border-top: 1px solid var(--line); }
+.order-footer .estimate { margin-top: 0; font-weight: 750; }
+.order-footer .form-note { margin-bottom: 7px; }
+.order-badge { border-radius: 20px; min-width: 1.5rem; margin-left: 5px; padding-inline: 4px; background: var(--gold); color: var(--dark); }
+@media (max-width: 640px) {
+  .order-body { grid-template-columns: 1fr; }
+  .order-summary { border-left: 0; border-top: 1px solid var(--line); }
+  .order-footer { padding-inline: 13px; }
+}

@@ -10,9 +10,9 @@
   <meta property="og:description" content="Camisetas, tazas y jarros personalizados con diseños navideños.">
   <title>Navidad JataxLab | Catálogo de diseños</title>
   <link rel="icon" href="assets/jataxlab.png" type="image/png">
-  <link rel="stylesheet" href="estilos.css?v=4">
+  <link rel="stylesheet" href="estilos.css?v=5">
   <script src="catalogo.js" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip" href="#catalogo">Saltar al catálogo</a>
@@ -20,7 +20,7 @@
     <div class="shell masthead">
       <a class="brand" href="#" aria-label="JataxLab, inicio"><img src="assets/jataxlab.png" width="554" height="291" alt="JataxLab"></a>
       <nav aria-label="Navegación principal"><a href="#productos">Productos</a><a href="#catalogo">Diseños</a></nav>
-      <button class="button button-dark header-cta" type="button" data-order>Armar pedido</button>
+      <button class="button button-dark header-cta" type="button" data-order aria-haspopup="dialog">Armar pedido <span id="header-order-count" class="order-badge" hidden></span></button>
     </div>
   </header>
   <main>
@@ -140,19 +140,46 @@
   </dialog>
   <dialog id="order-dialog" aria-labelledby="order-title">
     <div class="dialog-bar"><h2 id="order-title">Tu pedido navideño</h2><button class="close" type="button" data-close aria-label="Cerrar pedido">×</button></div>
-    <form id="order-form">
-      <p class="selected" id="selected-design">Diseño por elegir</p>
-      <label for="product">Producto</label>
-      <select id="product" required></select>
-      <label for="quantity">Cantidad</label>
-      <input id="quantity" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" required>
-      <label for="notes">Detalles <span>(opcional)</span></label>
-      <textarea id="notes" rows="3" maxlength="500" placeholder="Por ejemplo, el Papá Noel del centro o la talla de la camiseta"></textarea>
-      <p class="estimate">Subtotal referencial <strong id="estimate"></strong></p>
-      <p class="form-note">JataxLab te confirma los detalles, la disponibilidad y el precio final por WhatsApp.</p>
-      <button class="button button-dark submit" type="submit">Consultar por WhatsApp</button>
-      <a id="whatsapp-link" hidden target="_blank" rel="noopener">Abrir WhatsApp</a>
-    </form>
+    <div class="order-body">
+      <form id="order-form">
+        <h3>Agregar un artículo</h3>
+        <div class="order-design">
+          <p class="selected" id="selected-design">Diseño por elegir</p>
+          <a href="#catalogo" id="order-pick-design">Elegir diseño</a>
+        </div>
+        <label for="product">Producto</label>
+        <select id="product" required></select>
+        <label for="quantity">Cantidad</label>
+        <input id="quantity" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" required>
+        <label for="notes">Detalles del artículo <span>(opcional)</span></label>
+        <textarea id="notes" rows="2" maxlength="500" placeholder="Por ejemplo, el color, la talla o el motivo de la lámina"></textarea>
+        <p class="estimate">Subtotal del artículo <strong id="estimate"></strong></p>
+        <button class="button button-outline submit" type="submit">Agregar al pedido</button>
+      </form>
+      <section class="order-summary" aria-labelledby="order-summary-title">
+        <h3 id="order-summary-title">Artículos del pedido</h3>
+        <p id="order-empty" class="order-empty">Agrega un artículo para empezar.</p>
+        <ul id="order-items" class="order-items"></ul>
+      </section>
+    </div>
+    <div class="order-footer">
+      <p id="order-status" class="sr-only" role="status"></p>
+      <p class="estimate"><span id="order-count">0 artículos</span><strong id="order-total"></strong></p>
+      <p class="form-note">JataxLab confirma el precio final y la disponibilidad por WhatsApp.</p>
+      <a class="button button-dark submit" id="whatsapp-link" target="_blank" rel="noopener" hidden>Enviar pedido por WhatsApp</a>
+    </div>
+    <template id="order-row">
+      <li class="order-row">
+        <div class="order-row-info"><strong data-line-product></strong><p data-line-design></p><p data-line-notes></p></div>
+        <strong class="order-line-price" data-line-price></strong>
+        <div class="order-row-controls">
+          <div class="order-stepper">
+            <button type="button" data-step="-1">−</button><span data-line-quantity></span><button type="button" data-step="1">+</button>
+          </div>
+          <button type="button" class="order-remove" data-remove>Quitar</button>
+        </div>
+      </li>
+    </template>
   </dialog>
 </body>
 </html>

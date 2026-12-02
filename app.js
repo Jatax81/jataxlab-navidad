@@ -29,12 +29,17 @@ const form = find('#order-form');
 const select = find('#product');
 const quantity = find('#quantity');
 const sendLink = find('#whatsapp-link');
+const orderItems = find('#order-items');
+const orderNotes = find('#notes');
+const orderStatus = find('#order-status');
+const pickOrderDesign = find('#order-pick-design');
+const cart = [];
 const asset = (item, thumb = false) => `assets/disenos/${item.id}${thumb ? '-mini' : ''}.webp`;
 
 let filter = 'todos';
 let shown = pageSize;
 let viewedItem = null;
-let orderedItem = null;
+let draftDesign = null;
 let designTrigger = null;
 let orderTrigger = null;
 
@@ -60,7 +65,7 @@ const cropSize = find('#preview-size');
 const previewStatus = find('#preview-status');
 const pickerScroll = find('.picker-scroll');
 let selectedCrop = null;
-let orderedCrop = null;
+let draftCrop = null;
 let cropCustomized = false;
 
 const previewAsset = id => `assets/mockups/arte/${id}.webp`;
@@ -256,28 +261,96 @@ function render(appendFrom = 0) {
 
 function updateEstimate() {
   const product = products.find(item => item.id === select.value);
-  const amount = quantity.valueAsNumber;
-  find('#estimate').textContent = product && Number.isInteger(amount) && quantity.validity.valid
-    ? formatPrice(product, amount)
+  find('#estimate').textContent = product && quantity.validity.valid
+    ? formatPrice(product, quantity.valueAsNumber)
     : '…';
-  sendLink.hidden = true;
 }
 
-function showOrder(item, trigger, preferredId = null, crop = null) {
-  orderedItem = item;
-  orderedCrop = crop;
-  orderTrigger = trigger;
+function resetDraft(item = null, preferredId = null, crop = null) {
+  draftDesign = item;
+  draftCrop = crop;
   const options = products.filter(product => !item || seriesByFilter[product.group] === item.series);
   const previous = select.value;
   select.replaceChildren(...options.map(product =>
     new Option(`${product.name} · ${formatPrice(product)}`, product.id)
   ));
-  const preferred = options.find(product => product.id === preferredId) || options.find(product => product.group === filter) || options.find(product => product.id === previous);
+  const preferred = options.find(product => product.id === preferredId)
+    || options.find(product => product.group === filter)
+    || options.find(product => product.id === previous);
   if (preferred) select.value = preferred.id;
+  quantity.value = '1';
+  orderNotes.value = '';
   find('#selected-design').textContent = item ? `${item.name} · ${item.id}` : 'Diseño por elegir';
+  pickOrderDesign.textContent = item ? 'Cambiar diseño' : 'Elegir diseño';
   updateEstimate();
+}
+
+function showOrder(item, trigger, preferredId = null, crop = null) {
+  resetDraft(item, preferredId, crop);
+  orderTrigger = trigger;
   order.showModal();
-  select.focus();
+  find('.order-body').scrollTop = 0;
+  select.focus({ preventScroll: true });
+}
+
+function orderPrice() {
+  const subtotal = cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+  return (cart.some(line => line.product.startingAt) ? 'Desde ' : '') + dollar.format(subtotal);
+}
+
+function designLabel(design) {
+  return design ? `${design.name} (${design.id})` : 'Por elegir';
+}
+
+function whatsappOrder() {
+  const message = ['Hola, JataxLab. Quiero cotizar este pedido navideño.'];
+  cart.forEach((line, index) => {
+    message.push('', `${index + 1}. ${line.product.name}`, `Cantidad: ${line.quantity}`,
+      `Diseño: ${designLabel(line.design)}`, `Subtotal: ${formatPrice(line.product, line.quantity)}`);
+    if (line.crop) {
+      const [x, y] = line.crop.position.map(value => Math.round(value * 100));
+      message.push(`Detalle de la vista previa: ${x}% desde la izquierda, ${y}% desde arriba, recorte ${line.crop.size}%.`);
+    }
+    if (line.notes) message.push(`Detalles: ${line.notes}`);
+  });
+  message.push('', `Total referencial: ${orderPrice()}`);
+  return `${whatsapp}?text=${encodeURIComponent(message.join('\n'))}`;
+}
+
+function buildOrderRow(line, index) {
+  const row = find('#order-row').content.firstElementChild.cloneNode(true);
+  row.dataset.line = String(index);
+  row.querySelector('[data-line-product]').textContent = line.product.name;
+  row.querySelector('[data-line-design]').textContent = `Diseño: ${designLabel(line.design)}`;
+  const notes = row.querySelector('[data-line-notes]');
+  notes.textContent = line.notes;
+  notes.hidden = !line.notes;
+  row.querySelector('[data-line-price]').textContent = formatPrice(line.product, line.quantity);
+  row.querySelector('[data-line-quantity]').textContent = line.quantity;
+  const label = `${line.product.name}, artículo ${index + 1}`;
+  const subtract = row.querySelector('[data-step="-1"]');
+  const add = row.querySelector('[data-step="1"]');
+  subtract.disabled = line.quantity <= 1;
+  add.disabled = line.quantity >= Number(quantity.max);
+  subtract.setAttribute('aria-label', `Reducir cantidad de ${label}`);
+  add.setAttribute('aria-label', `Aumentar cantidad de ${label}`);
+  row.querySelector('[data-remove]').setAttribute('aria-label', `Quitar ${label}`);
+  return row;
+}
+
+function renderOrder() {
+  orderItems.replaceChildren(...cart.map(buildOrderRow));
+  const units = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const count = `${units} ${units === 1 ? 'unidad' : 'unidades'}`;
+  find('#order-count').textContent = count;
+  find('#order-total').textContent = `Total referencial · ${orderPrice()}`;
+  find('#order-empty').hidden = cart.length > 0;
+  const badge = find('#header-order-count');
+  badge.hidden = units === 0;
+  badge.textContent = `(${units})`;
+  sendLink.hidden = cart.length === 0;
+  if (cart.length) sendLink.href = whatsappOrder();
+  else sendLink.removeAttribute('href');
 }
 
 for (const trigger of document.querySelectorAll('[data-filter]')) {
@@ -325,28 +398,51 @@ for (const dialog of [details, order]) {
 }
 
 order.addEventListener('close', () => orderTrigger?.focus({ preventScroll: true }));
+pickOrderDesign.addEventListener('click', () => {
+  orderTrigger = search;
+  order.close();
+});
+
 form.addEventListener('input', updateEstimate);
 form.addEventListener('submit', event => {
   event.preventDefault();
   const product = products.find(item => item.id === select.value);
-  const notes = find('#notes').value.trim();
-  const design = orderedItem ? `${orderedItem.name} (${orderedItem.id})` : 'Por elegir';
-  const lines = [
-    'Hola, JataxLab. Quiero cotizar un pedido navideño.',
-    `Producto: ${product.name}`,
-    `Diseño: ${design}`,
-    `Cantidad: ${quantity.valueAsNumber}`
-  ];
-  if (orderedCrop) {
-    const [x, y] = orderedCrop.position.map(value => Math.round(value * 100));
-    lines.push(`Detalle de la vista previa: ${x}% desde la izquierda, ${y}% desde arriba, recorte ${orderedCrop.size}%.`);
+  if (!product || !quantity.validity.valid) return;
+  cart.push({
+    product,
+    design: draftDesign,
+    crop: draftCrop,
+    quantity: quantity.valueAsNumber,
+    notes: orderNotes.value.trim()
+  });
+  renderOrder();
+  orderStatus.textContent = `Se agregó ${product.name}. ${find('#order-count').textContent} en el pedido.`;
+  resetDraft(null, product.id);
+});
+
+orderItems.addEventListener('click', event => {
+  const button = event.target.closest('[data-step], [data-remove]');
+  if (!button) return;
+  const index = Number(button.closest('[data-line]').dataset.line);
+  const line = cart[index];
+  if (button.hasAttribute('data-remove')) {
+    cart.splice(index, 1);
+    renderOrder();
+    orderStatus.textContent = `Se quitó ${line.product.name} del pedido.`;
+    const nextRow = orderItems.children[Math.min(index, cart.length - 1)];
+    (nextRow?.querySelector('[data-remove]') ?? form.querySelector('[type="submit"]')).focus();
+    return;
   }
-  if (notes) lines.push(`Detalles: ${notes}`);
-  sendLink.href = `${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
-  sendLink.hidden = false;
-  sendLink.click();
+
+  const step = Number(button.dataset.step);
+  line.quantity = clamp(line.quantity + step, 1, Number(quantity.max));
+  renderOrder();
+  orderStatus.textContent = `${line.product.name}, cantidad ${line.quantity}.`;
+  const row = orderItems.children[index];
+  (row.querySelector(`[data-step="${step}"]:enabled`) ?? row.querySelector('[data-step]:enabled')).focus();
 });
 
 find('#footer-whatsapp').href = whatsapp;
 find('#footer-whatsapp').textContent = `WhatsApp · ${businessPhone.slice(0, 3)} ${businessPhone.slice(3, 6)} ${businessPhone.slice(6)}`;
 render();
+renderOrder();
