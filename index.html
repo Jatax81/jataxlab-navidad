@@ -12,7 +12,7 @@
   <link rel="icon" href="assets/jataxlab.png" type="image/png">
   <link rel="stylesheet" href="estilos.css?v=5">
   <script src="catalogo.js" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </head>
 <body>
   <a class="skip" href="#catalogo">Saltar al catálogo</a>
@@ -124,15 +124,15 @@
           <label><input type="radio" name="temperatura" value="cold"> Fría</label>
         </fieldset>
         <p class="mock-note">Vista orientativa. El tamaño, la posición y los colores pueden variar en el producto final.</p>
-        <p id="preview-help">Elige un detalle en la lámina. También puedes usar las flechas del teclado.</p>
+        <p id="preview-help">Toca la ilustración que quieres aplicar al producto. También puedes usar las flechas del teclado.</p>
         <div class="picker-scroll">
-          <button id="preview-picker" type="button" aria-label="Elegir zona del diseño" aria-describedby="preview-help" disabled>
+          <button id="preview-picker" type="button" aria-label="Elegir ilustración de la lámina" aria-describedby="preview-help" disabled>
             <img id="preview-sheet" alt="">
             <span id="preview-crop" aria-hidden="true"></span>
           </button>
         </div>
-        <label for="preview-size">Tamaño del recorte</label>
-        <input id="preview-size" type="range" min="60" max="150" value="100">
+        <label for="preview-size">Tamaño de la ilustración en el producto</label>
+        <input id="preview-size" type="range" min="45" max="100" value="100">
         <p id="preview-status" class="mock-note" role="status"></p>
       </div>
     </section>

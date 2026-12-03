@@ -67,43 +67,155 @@ const pickerScroll = find('.picker-scroll');
 let selectedCrop = null;
 let draftCrop = null;
 let cropCustomized = false;
+let artwork = null;
+let displayedMotif = null;
+let motifImage = null;
 
 const previewAsset = id => `assets/mockups/arte/${id}.webp`;
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-function cropFor(image, series, center, scale = 1) {
-  const width = image.naturalWidth;
-  const height = image.naturalHeight;
-  const size = Math.round(Math.min(width, height) * (series === 'C' ? .86 : .33) * scale);
-  const side = Math.max(1, Math.min(size, width, height));
-  return {
-    x: clamp(center[0] * width - side / 2, 0, width - side),
-    y: clamp(center[1] * height - side / 2, 0, height - side),
-    side
-  };
+function segmentArtwork(pixels, width, height, threshold = 88) {
+  const labels = new Uint32Array(width * height);
+  const queue = new Uint32Array(labels.length);
+  const motifs = [null];
+  for (let start = 0; start < labels.length; start++) {
+    if (labels[start] || pixels[start * 4 + 3] < threshold) continue;
+    const id = motifs.length;
+    let left = width;
+    let top = height;
+    let right = 0;
+    let bottom = 0;
+    let length = 1;
+    queue[0] = start;
+    labels[start] = id;
+    for (let head = 0; head < length; head++) {
+      const index = queue[head];
+      const x = index % width;
+      const y = Math.floor(index / width);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+          const neighbor = ny * width + nx;
+          if (labels[neighbor] || pixels[neighbor * 4 + 3] < threshold) continue;
+          labels[neighbor] = id;
+          queue[length++] = neighbor;
+        }
+      }
+    }
+    motifs.push({ id, left, top, right, bottom, area: length });
+  }
+  return { pixels, width, height, labels, motifs };
 }
 
-function paintCrop(canvas, picture, crop) {
+function readArtwork(image) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  return segmentArtwork(data, canvas.width, canvas.height);
+}
+
+function nearestMotif(artwork, position, preferMain = false) {
+  const { width, height, labels, motifs } = artwork;
+  const x = Math.round(position[0] * (width - 1));
+  const y = Math.round(position[1] * (height - 1));
+  const selected = motifs[labels[y * width + x]];
+  const minimum = preferMain ? Math.max(20, Math.floor(width * height * .002)) : 12;
+  if (selected && selected.area >= minimum) return selected;
+
+  let closest = null;
+  let distance = Infinity;
+  for (let i = 1; i < motifs.length; i++) {
+    const motif = motifs[i];
+    if (motif.area < minimum) continue;
+    const dx = x - clamp(x, motif.left, motif.right);
+    const dy = y - clamp(y, motif.top, motif.bottom);
+    const next = dx * dx + dy * dy;
+    if (next < distance || (next === distance && motif.area > closest.area)) {
+      closest = motif;
+      distance = next;
+    }
+  }
+  return closest || selected;
+}
+
+function motifPixels(artwork, motif) {
+  const { pixels, labels, width, height } = artwork;
+  const left = Math.max(0, motif.left - 1);
+  const top = Math.max(0, motif.top - 1);
+  const right = Math.min(width - 1, motif.right + 1);
+  const bottom = Math.min(height - 1, motif.bottom + 1);
+  const outputWidth = right - left + 1;
+  const outputHeight = bottom - top + 1;
+  const output = new Uint8ClampedArray(outputWidth * outputHeight * 4);
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const index = y * width + x;
+      const source = index * 4;
+      if (!pixels[source + 3]) continue;
+      const edge = !labels[index] && (
+        (x > 0 && labels[index - 1] === motif.id) ||
+        (x + 1 < width && labels[index + 1] === motif.id) ||
+        (y > 0 && labels[index - width] === motif.id) ||
+        (y + 1 < height && labels[index + width] === motif.id)
+      );
+      if (labels[index] !== motif.id && !edge) continue;
+      const target = ((y - top) * outputWidth + x - left) * 4;
+      output[target] = pixels[source];
+      output[target + 1] = pixels[source + 1];
+      output[target + 2] = pixels[source + 2];
+      output[target + 3] = pixels[source + 3];
+    }
+  }
+  return { output, width: outputWidth, height: outputHeight };
+}
+
+function makeMotifImage(artwork, motif) {
+  const data = motifPixels(artwork, motif);
+  const canvas = document.createElement('canvas');
+  canvas.width = data.width;
+  canvas.height = data.height;
+  canvas.getContext('2d').putImageData(new ImageData(data.output, data.width, data.height), 0, 0);
+  return canvas;
+}
+
+function paintMotif(canvas, motifImage, scale = 1) {
   const context = canvas.getContext('2d');
   context.clearRect(0, 0, canvas.width, canvas.height);
-  if (crop) context.drawImage(picture, crop.x, crop.y, crop.side, crop.side, 0, 0, canvas.width, canvas.height);
+  if (!motifImage) return;
+  const factor = Math.min(canvas.width / motifImage.width, canvas.height / motifImage.height) * scale;
+  const width = motifImage.width * factor;
+  const height = motifImage.height * factor;
+  context.drawImage(motifImage, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
 }
 
-function updateCrop(keepVisible = false) {
-  if (picker.disabled || !previewSheet.naturalWidth) return;
-  const width = previewSheet.naturalWidth;
-  const height = previewSheet.naturalHeight;
-  const crop = cropFor(previewSheet, viewedItem.series, selectedCrop, Number(cropSize.value) / 100);
-  cropOutline.style.left = `${crop.x / width * 100}%`;
-  cropOutline.style.top = `${crop.y / height * 100}%`;
-  cropOutline.style.width = `${crop.side / width * 100}%`;
-  cropOutline.style.height = `${crop.side / height * 100}%`;
-  paintCrop(previewCanvas, previewSheet, crop);
-  if (keepVisible && !mockupPanel.hidden) {
-    const middle = (crop.y + crop.side / 2) / height * picker.offsetHeight;
+function updateMotif(keepVisible = false, preferMain = false) {
+  if (mockupPanel.hidden || picker.disabled || !previewSheet.naturalWidth) return;
+  artwork ??= readArtwork(previewSheet);
+  const motif = nearestMotif(artwork, selectedCrop, preferMain);
+  if (!motif) return;
+  if (motif !== displayedMotif) {
+    displayedMotif = motif;
+    motifImage = makeMotifImage(artwork, motif);
+    const { width, height } = artwork;
+    cropOutline.style.left = `${motif.left / width * 100}%`;
+    cropOutline.style.top = `${motif.top / height * 100}%`;
+    cropOutline.style.width = `${(motif.right - motif.left + 1) / width * 100}%`;
+    cropOutline.style.height = `${(motif.bottom - motif.top + 1) / height * 100}%`;
+    cropOutline.hidden = false;
+  }
+  paintMotif(previewCanvas, motifImage, Number(cropSize.value) / 100);
+  if (keepVisible) {
+    const middle = (motif.top + motif.bottom) / 2 / artwork.height * picker.offsetHeight;
     const top = pickerScroll.scrollTop;
-    const bottom = top + pickerScroll.clientHeight;
-    if (middle < top || middle > bottom) pickerScroll.scrollTop = middle - pickerScroll.clientHeight / 2;
+    if (middle < top || middle > top + pickerScroll.clientHeight) {
+      pickerScroll.scrollTop = middle - pickerScroll.clientHeight / 2;
+    }
   }
 }
 
@@ -125,7 +237,7 @@ function setView(mode) {
   for (const button of details.querySelectorAll('[data-design-mode]')) {
     button.setAttribute('aria-pressed', String(button.dataset.designMode === mode));
   }
-  if (!mockupPanel.hidden) updateCrop(true);
+  if (!mockupPanel.hidden) updateMotif(true, !cropCustomized);
 }
 
 function openDesign(item, trigger, example = null) {
@@ -147,16 +259,18 @@ function openDesign(item, trigger, example = null) {
     ? previewProducts.find(product => product.id === example).position.slice()
     : item.series === 'C' ? [.45, .12] : [.16, .17];
   cropCustomized = false;
+  artwork = null;
+  displayedMotif = null;
+  motifImage = null;
   cropSize.value = '100';
   pickerScroll.scrollTop = 0;
   cropOutline.hidden = true;
   picker.disabled = true;
-  paintCrop(previewCanvas, previewSheet, null);
+  paintMotif(previewCanvas, null);
   previewStatus.textContent = '';
   previewSheet.onload = () => {
-    cropOutline.hidden = false;
     picker.disabled = false;
-    updateCrop(true);
+    updateMotif(true, !cropCustomized);
   };
   previewSheet.onerror = () => {
     previewStatus.textContent = 'La vista previa no cargó. Puedes consultar la lámina completa.';
@@ -179,7 +293,7 @@ picker.addEventListener('click', event => {
   const box = previewSheet.getBoundingClientRect();
   selectedCrop = [clamp((event.clientX - box.left) / box.width, 0, 1), clamp((event.clientY - box.top) / box.height, 0, 1)];
   cropCustomized = true;
-  updateCrop();
+  updateMotif();
 });
 
 picker.addEventListener('keydown', event => {
@@ -188,13 +302,10 @@ picker.addEventListener('keydown', event => {
   event.preventDefault();
   selectedCrop = selectedCrop.map((value, index) => clamp(value + movement[index], 0, 1));
   cropCustomized = true;
-  updateCrop(true);
+  updateMotif(true);
 });
 
-cropSize.addEventListener('input', () => {
-  cropCustomized = true;
-  updateCrop();
-});
+cropSize.addEventListener('input', () => paintMotif(previewCanvas, motifImage, Number(cropSize.value) / 100));
 
 for (const button of document.querySelectorAll('[data-example]')) {
   const product = previewProducts.find(option => option.id === button.dataset.example);
@@ -202,7 +313,11 @@ for (const button of document.querySelectorAll('[data-example]')) {
   const canvas = button.querySelector('[data-sample-art]');
   if (!canvas) continue;
   const art = new Image();
-  art.onload = () => paintCrop(canvas, art, cropFor(art, product.series, product.position));
+  art.onload = () => {
+    const sampleArt = readArtwork(art);
+    const motif = nearestMotif(sampleArt, product.position, true);
+    if (motif) paintMotif(canvas, makeMotifImage(sampleArt, motif));
+  };
   art.src = previewAsset(product.example);
 }
 
@@ -309,7 +424,7 @@ function whatsappOrder() {
       `Diseño: ${designLabel(line.design)}`, `Subtotal: ${formatPrice(line.product, line.quantity)}`);
     if (line.crop) {
       const [x, y] = line.crop.position.map(value => Math.round(value * 100));
-      message.push(`Detalle de la vista previa: ${x}% desde la izquierda, ${y}% desde arriba, recorte ${line.crop.size}%.`);
+      message.push(`Motivo elegido: ${x}% desde la izquierda y ${y}% desde arriba en la lámina. Tamaño en la vista previa: ${line.crop.size}%.`);
     }
     if (line.notes) message.push(`Detalles: ${line.notes}`);
   });
@@ -385,7 +500,7 @@ details.addEventListener('close', () => {
 
 find('#choose-design').addEventListener('click', () => {
   const pickedProduct = mockupPanel.hidden ? null : previewProduct.value;
-  const crop = !mockupPanel.hidden && cropCustomized ? { position: selectedCrop.slice(), size: cropSize.value } : null;
+  const crop = !mockupPanel.hidden && displayedMotif ? { position: selectedCrop.slice(), size: cropSize.value } : null;
   details.close();
   showOrder(viewedItem, designTrigger, pickedProduct, crop);
 });
