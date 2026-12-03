@@ -10,9 +10,9 @@
   <meta property="og:description" content="Camisetas, tazas y jarros personalizados con diseños navideños.">
   <title>Navidad JataxLab | Catálogo de diseños</title>
   <link rel="icon" href="assets/jataxlab.png" type="image/png">
-  <link rel="stylesheet" href="estilos.css?v=5">
+  <link rel="stylesheet" href="estilos.css?v=7">
   <script src="catalogo.js" defer></script>
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
 </head>
 <body>
   <a class="skip" href="#catalogo">Saltar al catálogo</a>
@@ -118,6 +118,10 @@
       <div class="mockup-controls">
         <label for="preview-product">Producto</label>
         <select id="preview-product"></select>
+        <fieldset id="preview-shirt-colors" hidden>
+          <legend>Color de la camiseta</legend>
+          <div id="shirt-color-options" class="shirt-color-options"></div>
+        </fieldset>
         <fieldset id="preview-temperature" hidden>
           <legend>Taza mágica</legend>
           <label><input type="radio" name="temperatura" value="hot" checked> Caliente</label>
@@ -149,6 +153,10 @@
         </div>
         <label for="product">Producto</label>
         <select id="product" required></select>
+        <div id="order-shirt-color" hidden>
+          <label for="shirt-color">Color de la camiseta</label>
+          <select id="shirt-color" disabled></select>
+        </div>
         <label for="quantity">Cantidad</label>
         <input id="quantity" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" required>
         <label for="notes">Detalles del artículo <span>(opcional)</span></label>
@@ -170,7 +178,7 @@
     </div>
     <template id="order-row">
       <li class="order-row">
-        <div class="order-row-info"><strong data-line-product></strong><p data-line-design></p><p data-line-notes></p></div>
+        <div class="order-row-info"><strong data-line-product></strong><p data-line-design></p><p data-line-color hidden></p><p data-line-notes></p></div>
         <strong class="order-line-price" data-line-price></strong>
         <div class="order-row-controls">
           <div class="order-stepper">

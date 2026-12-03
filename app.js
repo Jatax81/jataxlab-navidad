@@ -13,6 +13,15 @@ const products = [
   { id: 'jarro', name: 'Jarro cervecero', group: 'jarros', price: 10 }
 ];
 
+const shirtColors = [
+  { id: 'blanca', label: 'Blanca', hex: '#ffffff' },
+  { id: 'negra', label: 'Negra', hex: '#272931' },
+  { id: 'roja', label: 'Roja', hex: '#b72639' },
+  { id: 'verde', label: 'Verde', hex: '#227445' },
+  { id: 'azul', label: 'Azul', hex: '#2155a4' }
+];
+const defaultShirtColor = shirtColors[0].id;
+
 const featured = ['C05', 'T01', 'C13', 'T03', 'C10', 'T20', 'C01', 'T07', 'C11', 'T33', 'C48', 'T28'];
 const catalogById = new Map(window.catalogo.map(item => [item.id, item]));
 const catalog = [...featured.map(id => catalogById.get(id)), ...window.catalogo.filter(item => !featured.includes(item.id))];
@@ -28,6 +37,8 @@ const order = find('#order-dialog');
 const form = find('#order-form');
 const select = find('#product');
 const quantity = find('#quantity');
+const orderColorField = find('#order-shirt-color');
+const orderColor = find('#shirt-color');
 const sendLink = find('#whatsapp-link');
 const orderItems = find('#order-items');
 const orderNotes = find('#notes');
@@ -44,7 +55,7 @@ let designTrigger = null;
 let orderTrigger = null;
 
 const previewProducts = [
-  { id: 'camiseta', label: 'Camiseta blanca', series: 'C', example: 'C05', position: [.43, .12] },
+  { id: 'camiseta', label: 'Camiseta', series: 'C', example: 'C05', position: [.43, .12] },
   { id: 'taza-blanca', label: 'Taza blanca', series: 'T', example: 'T01', position: [.49, .17] },
   { id: 'jarro', label: 'Jarro cervecero', series: 'T', example: 'T03', position: [.32, .16] },
   { id: 'taza-magica', label: 'Taza mágica', series: 'T', example: 'T20', position: [.17, .18] }
@@ -56,6 +67,7 @@ const previewStage = find('#preview-stage');
 const previewPhoto = find('#preview-photo');
 const previewCanvas = find('#preview-art');
 const previewTemperature = find('#preview-temperature');
+const previewShirtColors = find('#preview-shirt-colors');
 const coldMode = find('[name="temperatura"][value="cold"]');
 const hotMode = find('[name="temperatura"][value="hot"]');
 const picker = find('#preview-picker');
@@ -219,15 +231,48 @@ function updateMotif(keepVisible = false, preferMain = false) {
   }
 }
 
+function renderShirtColors() {
+  const options = find('#shirt-color-options');
+  for (const color of shirtColors) {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'preview-shirt-color';
+    input.value = color.id;
+    input.checked = color.id === defaultShirtColor;
+
+    const swatch = document.createElement('span');
+    swatch.className = 'shirt-swatch';
+    swatch.style.setProperty('--swatch-color', color.hex);
+    swatch.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('label');
+    label.className = 'shirt-color-choice';
+    label.append(input, swatch, document.createTextNode(color.label));
+    options.append(label);
+    orderColor.add(new Option(color.label, color.id));
+  }
+}
+
+function selectedPreviewColor() {
+  return previewShirtColors.querySelector('input:checked').value;
+}
+
 function updatePreviewProduct() {
   const product = previewProducts.find(option => option.id === previewProduct.value);
   const magic = product.id === 'taza-magica';
   const cold = magic && coldMode.checked;
+  const shirt = product.id === 'camiseta';
+  const color = shirt ? shirtColors.find(option => option.id === selectedPreviewColor()) : null;
   previewTemperature.hidden = !magic;
+  previewShirtColors.hidden = !shirt;
   const surface = magic && !cold ? 'taza-blanca' : product.id;
   previewStage.dataset.surface = surface;
-  previewPhoto.src = `assets/mockups/${surface}.webp`;
-  previewPhoto.alt = `${product.label} · ${cold ? 'vista en frío' : 'vista del estampado'}`;
+  const photo = `assets/mockups/${surface}.webp`;
+  if (previewPhoto.getAttribute('src') !== photo) previewPhoto.src = photo;
+  const productLabel = color ? `${product.label} ${color.label.toLowerCase()}` : product.label;
+  previewPhoto.alt = `${productLabel} · ${cold ? 'vista en frío' : 'vista del estampado'}`;
+  previewStage.classList.toggle('shirt-tinted', Boolean(color && color.id !== defaultShirtColor));
+  previewStage.style.setProperty('--shirt-color', color?.hex ?? 'transparent');
   previewCanvas.hidden = cold;
 }
 
@@ -287,6 +332,7 @@ for (const button of details.querySelectorAll('[data-design-mode]')) {
 }
 previewProduct.addEventListener('change', updatePreviewProduct);
 previewTemperature.addEventListener('change', updatePreviewProduct);
+previewShirtColors.addEventListener('change', updatePreviewProduct);
 
 picker.addEventListener('click', event => {
   if (!event.detail) return;
@@ -381,7 +427,13 @@ function updateEstimate() {
     : '…';
 }
 
-function resetDraft(item = null, preferredId = null, crop = null) {
+function updateOrderColor() {
+  const shirt = products.find(product => product.id === select.value)?.group === 'camisetas';
+  orderColorField.hidden = !shirt;
+  orderColor.disabled = !shirt;
+}
+
+function resetDraft(item = null, preferredId = null, crop = null, color = defaultShirtColor) {
   draftDesign = item;
   draftCrop = crop;
   const options = products.filter(product => !item || seriesByFilter[product.group] === item.series);
@@ -393,6 +445,8 @@ function resetDraft(item = null, preferredId = null, crop = null) {
     || options.find(product => product.group === filter)
     || options.find(product => product.id === previous);
   if (preferred) select.value = preferred.id;
+  orderColor.value = color;
+  updateOrderColor();
   quantity.value = '1';
   orderNotes.value = '';
   find('#selected-design').textContent = item ? `${item.name} · ${item.id}` : 'Diseño por elegir';
@@ -400,8 +454,8 @@ function resetDraft(item = null, preferredId = null, crop = null) {
   updateEstimate();
 }
 
-function showOrder(item, trigger, preferredId = null, crop = null) {
-  resetDraft(item, preferredId, crop);
+function showOrder(item, trigger, preferredId = null, crop = null, color = defaultShirtColor) {
+  resetDraft(item, preferredId, crop, color);
   orderTrigger = trigger;
   order.showModal();
   find('.order-body').scrollTop = 0;
@@ -422,6 +476,7 @@ function whatsappOrder() {
   cart.forEach((line, index) => {
     message.push('', `${index + 1}. ${line.product.name}`, `Cantidad: ${line.quantity}`,
       `Diseño: ${designLabel(line.design)}`, `Subtotal: ${formatPrice(line.product, line.quantity)}`);
+    if (line.color) message.push(`Color: ${line.color}`);
     if (line.crop) {
       const [x, y] = line.crop.position.map(value => Math.round(value * 100));
       message.push(`Motivo elegido: ${x}% desde la izquierda y ${y}% desde arriba en la lámina. Tamaño en la vista previa: ${line.crop.size}%.`);
@@ -437,6 +492,9 @@ function buildOrderRow(line, index) {
   row.dataset.line = String(index);
   row.querySelector('[data-line-product]').textContent = line.product.name;
   row.querySelector('[data-line-design]').textContent = `Diseño: ${designLabel(line.design)}`;
+  const color = row.querySelector('[data-line-color]');
+  color.hidden = !line.color;
+  color.textContent = line.color ? `Color: ${line.color}` : '';
   const notes = row.querySelector('[data-line-notes]');
   notes.textContent = line.notes;
   notes.hidden = !line.notes;
@@ -502,7 +560,8 @@ find('#choose-design').addEventListener('click', () => {
   const pickedProduct = mockupPanel.hidden ? null : previewProduct.value;
   const crop = !mockupPanel.hidden && displayedMotif ? { position: selectedCrop.slice(), size: cropSize.value } : null;
   details.close();
-  showOrder(viewedItem, designTrigger, pickedProduct, crop);
+  const color = pickedProduct === 'camiseta' ? selectedPreviewColor() : defaultShirtColor;
+  showOrder(viewedItem, designTrigger, pickedProduct, crop, color);
 });
 
 for (const button of document.querySelectorAll('[data-order]')) {
@@ -518,6 +577,7 @@ pickOrderDesign.addEventListener('click', () => {
   order.close();
 });
 
+select.addEventListener('change', updateOrderColor);
 form.addEventListener('input', updateEstimate);
 form.addEventListener('submit', event => {
   event.preventDefault();
@@ -527,12 +587,13 @@ form.addEventListener('submit', event => {
     product,
     design: draftDesign,
     crop: draftCrop,
+    color: !orderColor.disabled ? orderColor.selectedOptions[0].text : null,
     quantity: quantity.valueAsNumber,
     notes: orderNotes.value.trim()
   });
   renderOrder();
   orderStatus.textContent = `Se agregó ${product.name}. ${find('#order-count').textContent} en el pedido.`;
-  resetDraft(null, product.id);
+  resetDraft(null, product.id, null, orderColor.value);
 });
 
 orderItems.addEventListener('click', event => {
@@ -559,5 +620,6 @@ orderItems.addEventListener('click', event => {
 
 find('#footer-whatsapp').href = whatsapp;
 find('#footer-whatsapp').textContent = `WhatsApp · ${businessPhone.slice(0, 3)} ${businessPhone.slice(3, 6)} ${businessPhone.slice(6)}`;
+renderShirtColors();
 render();
 renderOrder();

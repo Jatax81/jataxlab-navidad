@@ -225,3 +225,34 @@ body:has(dialog[open]) { overflow: hidden; }
   .order-summary { border-left: 0; border-top: 1px solid var(--line); }
   .order-footer { padding-inline: 13px; }
 }
+
+.preview-stage { isolation: isolate; }
+.preview-stage.shirt-tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--shirt-color);
+  mask: url("assets/mockups/camiseta-mascara.png") center / 100% 100% no-repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.preview-stage.shirt-tinted canvas { z-index: 2; mix-blend-mode: normal; }
+.shirt-color-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.shirt-color-options .shirt-color-choice {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 5px;
+  min-height: 42px;
+  margin: 0;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: .875rem;
+}
+.shirt-color-choice input { position: absolute; opacity: 0; }
+.shirt-color-choice:has(input:checked) { border-color: var(--green); background: #e9efe8; font-weight: 750; }
+.shirt-color-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 1px; }
+.shirt-swatch { width: 15px; height: 15px; border-radius: 50%; background: var(--swatch-color); border: 1px solid #0004; }
